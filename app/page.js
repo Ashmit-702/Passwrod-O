@@ -5,11 +5,13 @@ import Tabs from "@/components/Tabs";
 import GeneratorTab from "@/components/GeneratorTab";
 import PassphraseTab from "@/components/PassphraseTab";
 import VaultTab from "@/components/VaultTab";
+import SecurityTab from "@/components/SecurityTab";
 
 const TABS = [
   { id: "generate", label: "Generate" },
   { id: "passphrase", label: "Passphrase" },
   { id: "vault", label: "Vault" },
+  { id: "security", label: "Security" },
 ];
 
 export default function Page() {
@@ -44,6 +46,7 @@ export default function Page() {
             )}
             {active === "passphrase" && <PassphraseTab onStatus={setStatus} />}
             {active === "vault" && <VaultTab onStatus={setStatus} lastPassword={lastPassword} />}
+            {active === "security" && <SecurityTab />}
           </div>
         </div>
 

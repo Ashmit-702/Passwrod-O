@@ -5,9 +5,10 @@ import { generatePassword, generateMany, PasswordPolicyError } from "@/lib/gener
 import { estimateStrength } from "@/lib/strength";
 import { checkPasswordBreach } from "@/lib/breach";
 import StrengthGauge from "./StrengthGauge";
-import { Panel, Button, Checkbox, SectionLabel } from "./ui";
+import QrCode from "./QrCode";
+import { Panel, Button, Checkbox, SectionLabel, CopyButton } from "./ui";
 
-const CLIPBOARD_CLEAR_MS = 20_000;
+const MAX_HISTORY = 5;
 
 export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
   const [length, setLength] = useState(16);
@@ -26,8 +27,9 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
   const [checkingBreach, setCheckingBreach] = useState(false);
   const [batch, setBatch] = useState([]);
   const [batchCount, setBatchCount] = useState(5);
+  const [history, setHistory] = useState([]); // session-only, in-memory, never persisted
 
-  const clearTimerRef = useRef(null);
+  const containerRef = useRef(null);
 
   const options = {
     length,
@@ -48,6 +50,10 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
       setBreach(null);
       setError("");
       onPasswordGenerated?.(pw);
+      setHistory((prev) => {
+        if (prev[0] === pw) return prev;
+        return [pw, ...prev].slice(0, MAX_HISTORY);
+      });
       if (announce) onStatus?.("New password generated.");
     } catch (err) {
       if (err instanceof PasswordPolicyError) {
@@ -61,6 +67,24 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { regenerate(false); }, [length, useLower, useUpper, useDigits, useSymbols, excludeAmbiguous, noConsecutiveRepeats, noRepeatedChars]);
 
+  // Keyboard shortcut: press "R" or Space to regenerate, but never while
+  // the user is typing in a text field (batch count select, etc).
+  useEffect(() => {
+    function handleKey(e) {
+      const tag = document.activeElement?.tagName;
+      const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (isTyping) return;
+      if (e.code === "Space" || e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        regenerate(true);
+      }
+    }
+    const node = containerRef.current;
+    node?.addEventListener("keydown", handleKey);
+    return () => node?.removeEventListener("keydown", handleKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [length, useLower, useUpper, useDigits, useSymbols, excludeAmbiguous, noConsecutiveRepeats, noRepeatedChars]);
+
   function generateBatch() {
     try {
       setBatch(generateMany(options, batchCount));
@@ -68,24 +92,6 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
     } catch (err) {
       if (err instanceof PasswordPolicyError) setError(err.message);
     }
-  }
-
-  function copyToClipboard(text) {
-    navigator.clipboard.writeText(text).then(() => {
-      onStatus?.(`Copied — clipboard clears automatically in 20s.`);
-      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-      clearTimerRef.current = setTimeout(async () => {
-        try {
-          const current = await navigator.clipboard.readText();
-          if (current === text) {
-            await navigator.clipboard.writeText("");
-            onStatus?.("Clipboard auto-cleared for security.");
-          }
-        } catch {
-          // Clipboard read permission may be denied by the browser; that's fine.
-        }
-      }, CLIPBOARD_CLEAR_MS);
-    });
   }
 
   async function runBreachCheck() {
@@ -97,7 +103,7 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" ref={containerRef} tabIndex={-1}>
       <Panel className="p-5">
         <div className="flex flex-col sm:flex-row gap-3">
           <input
@@ -106,11 +112,13 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
             placeholder={error || ""}
             className="flex-1 bg-raised border border-line rounded-md px-4 py-3 font-mono text-lg tracking-wide text-teal focus:outline-none focus:border-brass-dim"
           />
-          <Button onClick={() => copyToClipboard(password)} disabled={!password}>
-            Copy
-          </Button>
+          <CopyButton text={password} onStatus={onStatus} />
         </div>
         {error && <p className="text-coral text-sm mt-2 font-mono">{error}</p>}
+        <div className="flex items-center justify-between mt-3 flex-wrap gap-2">
+          <QrCode text={password} />
+          <p className="font-mono text-[11px] text-muted">press <kbd className="px-1.5 py-0.5 rounded bg-raised border border-line">space</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-raised border border-line">R</kbd> to regenerate</p>
+        </div>
       </Panel>
 
       <Panel className="p-5">
@@ -212,18 +220,27 @@ export default function GeneratorTab({ onStatus, onPasswordGenerated }) {
               {batch.map((pw, i) => (
                 <div key={i} className="flex items-center justify-between bg-raised rounded px-3 py-2">
                   <span className="font-mono text-sm text-teal truncate">{pw}</span>
-                  <button
-                    onClick={() => copyToClipboard(pw)}
-                    className="text-muted hover:text-brass-bright text-xs font-mono shrink-0 ml-3"
-                  >
-                    copy
-                  </button>
+                  <CopyButton text={pw} onStatus={onStatus} className="!px-2 !py-1 !text-xs shrink-0 ml-3" />
                 </div>
               ))}
             </div>
           </div>
         )}
       </Panel>
+
+      {history.length > 1 && (
+        <Panel className="p-5">
+          <SectionLabel>This session&rsquo;s history (last {MAX_HISTORY}, never saved)</SectionLabel>
+          <div className="grid gap-1.5">
+            {history.slice(1).map((pw, i) => (
+              <div key={i} className="flex items-center justify-between bg-raised rounded px-3 py-2 opacity-80">
+                <span className="font-mono text-sm text-muted truncate">{pw}</span>
+                <CopyButton text={pw} onStatus={onStatus} className="!px-2 !py-1 !text-xs shrink-0 ml-3" />
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

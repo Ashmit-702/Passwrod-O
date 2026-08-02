@@ -1,5 +1,7 @@
 "use client";
 
+import { useState, useRef } from "react";
+
 export function Panel({ children, className = "" }) {
   return (
     <div
@@ -50,5 +52,39 @@ export function SectionLabel({ children }) {
     <div className="font-mono text-[11px] uppercase tracking-[0.15em] text-muted mb-2">
       {children}
     </div>
+  );
+}
+
+export function CopyButton({ text, onStatus, className = "", children }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  function handleCopy() {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      onStatus?.("Copied — clipboard clears automatically in 20s.");
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1600);
+
+      const clearTimer = setTimeout(async () => {
+        try {
+          const current = await navigator.clipboard.readText();
+          if (current === text) {
+            await navigator.clipboard.writeText("");
+            onStatus?.("Clipboard auto-cleared for security.");
+          }
+        } catch {
+          // Clipboard read permission may be denied; that's fine.
+        }
+      }, 20_000);
+      return () => clearTimeout(clearTimer);
+    });
+  }
+
+  return (
+    <Button onClick={handleCopy} disabled={!text} className={className}>
+      {copied ? "Copied ✓" : children ?? "Copy"}
+    </Button>
   );
 }

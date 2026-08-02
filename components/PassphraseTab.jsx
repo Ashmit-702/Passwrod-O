@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { generatePassphrase, passphraseEntropyBits, wordlistSize } from "@/lib/passphrase";
-import { Panel, Button, Checkbox, SectionLabel } from "./ui";
-
-const CLIPBOARD_CLEAR_MS = 20_000;
+import QrCode from "./QrCode";
+import { Panel, Button, Checkbox, SectionLabel, CopyButton } from "./ui";
 
 export default function PassphraseTab({ onStatus }) {
   const [numWords, setNumWords] = useState(6);
@@ -12,7 +11,6 @@ export default function PassphraseTab({ onStatus }) {
   const [capitalize, setCapitalize] = useState(true);
   const [appendNumber, setAppendNumber] = useState(true);
   const [phrase, setPhrase] = useState("");
-  const clearTimerRef = useRef(null);
 
   function regenerate() {
     const p = generatePassphrase({ numWords, separator: separator === "none" ? "" : separator, capitalize, appendNumber });
@@ -21,22 +19,6 @@ export default function PassphraseTab({ onStatus }) {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { regenerate(); }, [numWords, separator, capitalize, appendNumber]);
-
-  function copyToClipboard() {
-    navigator.clipboard.writeText(phrase).then(() => {
-      onStatus?.("Copied — clipboard clears automatically in 20s.");
-      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-      clearTimerRef.current = setTimeout(async () => {
-        try {
-          const current = await navigator.clipboard.readText();
-          if (current === phrase) {
-            await navigator.clipboard.writeText("");
-            onStatus?.("Clipboard auto-cleared for security.");
-          }
-        } catch {}
-      }, CLIPBOARD_CLEAR_MS);
-    });
-  }
 
   const bits = passphraseEntropyBits(numWords, appendNumber);
 
@@ -50,11 +32,12 @@ export default function PassphraseTab({ onStatus }) {
             value={phrase}
             className="flex-1 bg-raised border border-line rounded-md px-4 py-3 font-mono text-base sm:text-lg tracking-wide text-teal focus:outline-none focus:border-brass-dim"
           />
-          <Button onClick={copyToClipboard} disabled={!phrase}>Copy</Button>
+          <CopyButton text={phrase} onStatus={onStatus} />
         </div>
-        <p className="font-mono text-xs text-muted mt-3">
-          ~{bits.toFixed(1)} bits of entropy
-        </p>
+        <div className="flex items-center justify-between mt-3 flex-wrap gap-2">
+          <QrCode text={phrase} />
+          <p className="font-mono text-xs text-muted">~{bits.toFixed(1)} bits of entropy</p>
+        </div>
       </Panel>
 
       <Panel className="p-5">

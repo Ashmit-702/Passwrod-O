@@ -26,22 +26,52 @@ route (`app/api/breach-check/route.js`), and even that never sees your
 password — only a 5-character hash prefix, computed client-side. See that
 file's docstring for the full reasoning.
 
+## Features
+
+- **Character-based generator** — adjustable length (4–64), toggle
+  lowercase/uppercase/digits/symbols, exclude visually-ambiguous characters,
+  forbid consecutive repeats, forbid any character reuse, batch-generate.
+- **Passphrase generator** — EFF Large Wordlist (7,776 words), adjustable
+  word count, separator, capitalization, and an appended random digit.
+- **Live strength meter** — analog vault-dial gauge, entropy in bits, and
+  estimated crack time under four attacker models.
+- **Breach checker** — HaveIBeenPwned k-Anonymity check, one click.
+- **Encrypted vault** with **rotation reminders** — save entries locally
+  (AES-256-GCM + PBKDF2), tag each with a 30/90/180/365-day reminder, and
+  see overdue/due-soon badges computed live.
+- **QR code export** — render any password/passphrase as a QR code for
+  quick transfer to a phone, generated entirely client-side.
+- **Session history** — last 5 passwords generated this session, in
+  memory only, never persisted.
+- **Keyboard shortcuts** — Space or R to regenerate.
+- **In-app Security tab** — a plain-language explainer of every
+  cryptographic choice in the app (CSPRNG, k-anonymity, PBKDF2/AES-GCM,
+  passphrase entropy), useful for walking a reviewer through the reasoning
+  live instead of only in this README.
+- **Installable / offline-capable (PWA)** — manifest + service worker so
+  generation, strength scoring, and the vault keep working offline after
+  the first visit. The breach check correctly still requires a connection,
+  since that data must be live.
+
 ## Project structure
 
 ```
 securepass-web/
 ├── app/
 │   ├── page.js                  # main UI (tabs, layout)
-│   ├── layout.js                # fonts + metadata
+│   ├── layout.js                # fonts + metadata + PWA registration
 │   ├── globals.css
 │   └── api/breach-check/route.js  # serverless HIBP proxy (Node runtime)
 ├── components/
 │   ├── GeneratorTab.jsx
 │   ├── PassphraseTab.jsx
-│   ├── VaultTab.jsx
-│   ├── StrengthGauge.jsx        # signature analog-dial strength meter
+│   ├── VaultTab.jsx              # includes rotation reminders
+│   ├── SecurityTab.jsx           # in-app crypto-design explainer
+│   ├── StrengthGauge.jsx         # signature analog-dial strength meter
+│   ├── QrCode.jsx                # client-side QR export
+│   ├── PWARegister.jsx           # registers the service worker
 │   ├── Tabs.jsx
-│   └── ui.jsx                   # shared Panel/Button/Checkbox primitives
+│   └── ui.jsx                    # shared Panel/Button/Checkbox/CopyButton
 ├── lib/
 │   ├── random.js                # CSPRNG helpers (crypto.getRandomValues)
 │   ├── generator.js             # character-based password generator
@@ -50,6 +80,10 @@ securepass-web/
 │   ├── breach.js                 # client-side k-anonymity hashing/fetch
 │   ├── vault.js                  # PBKDF2 + AES-GCM encrypted vault
 │   └── wordlist.json             # EFF Large Wordlist, 7,776 words
+├── public/
+│   ├── manifest.json             # PWA manifest
+│   ├── sw.js                     # offline app-shell service worker
+│   └── icon-192.png, icon-512.png, apple-touch-icon.png
 └── package.json
 ```
 
